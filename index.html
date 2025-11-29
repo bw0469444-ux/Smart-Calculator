@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smart Calculator</title>
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#121a35; --muted:#95a0b4; --text:#e7ecf6; --accent:#6ea8fe; --accent-2:#7de2d1; --danger:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu; color:var(--text); background: radial-gradient(1200px 800px at 85% -10%, #1a2260 0%, transparent 60%) , var(--bg);} 
+    h1,h2,h3{margin:0 0 .6rem}
+    h1{font-size:clamp(22px,2.4vw,30px)}
+    h2{font-size:1.1rem; color:var(--muted); font-weight:600}
+    a{color:var(--accent)}
+    .wrap{max-width:1200px; margin:24px auto; padding:0 16px}
+    .grid{display:grid; grid-template-columns:1.2fr .8fr; gap:18px}
+    @media(max-width:980px){.grid{grid-template-columns:1fr}}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)); border:1px solid rgba(255,255,255,.08); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.25);}
+    .card .hd{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px dashed rgba(255,255,255,.08)}
+    .card .bd{padding:14px 16px}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    textarea,input,select{width:100%; background:#0f1630; color:var(--text); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:10px 12px; outline:none}
+    textarea{min-height:132px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    input[type="text"].small{width:auto}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.95em; background:#0b132a; padding:2px 6px; border-radius:6px; border:1px solid rgba(255,255,255,.12)}
+    .btn{appearance:none; border:1px solid rgba(255,255,255,.16); background:linear-gradient(180deg, #1c2a5a, #132049); color:var(--text); padding:10px 14px; border-radius:12px; cursor:pointer; transition:.15s transform ease; font-weight:600}
+    .btn:hover{transform:translateY(-1px)}
+    .btn.acc{background:linear-gradient(180deg, #3d5af1, #2c49cc); border-color:rgba(110,168,254,.6)}
+    .btn.alt{background:linear-gradient(180deg, #10493e, #0a3a31); border-color:rgba(125,226,209,.4)}
+    .btn.danger{background:linear-gradient(180deg, #5a1b1b, #3a1010); border-color:rgba(255,107,107,.5)}
+    .muted{color:var(--muted)}
+    .pill{padding:4px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background:#0f1734; color:var(--muted); font-size:.85em}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .list{display:flex; flex-direction:column; gap:8px}
+    .item{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px dashed rgba(255,255,255,.12); border-radius:12px}
+    .item b{font-weight:700}
+    .tag{font-size:.8em; color:var(--muted)}
+    .result{white-space:pre-wrap; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; background:#0b132a; border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:12px}
+    .footer{margin-top:10px; font-size:.9em; color:var(--muted)}
+    .chip{display:inline-flex; align-items:center; gap:6px; background:#0e1734; border:1px solid rgba(255,255,255,.12); padding:6px 10px; border-radius:999px}
+    .chip input{width:110px}
+    .sep{height:1px; background:linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent); margin:14px 0}
+    .hint{font-size:.9em; color:var(--muted)}
+    .flex{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>⚡ Smart Calculator</h1>
+    <p class="muted">Write formulas once. Solve any variable by just providing the others. Works for single equations or systems. Functions: <span class="kbd">sin</span>, <span class="kbd">cos</span>, <span class="kbd">tan</span>, <span class="kbd">asin</span>, <span class="kbd">acos</span>, <span class="kbd">atan</span>, <span class="kbd">log</span>, <span class="kbd">ln</span>, <span class="kbd">exp</span>, <span class="kbd">sqrt</span>, <span class="kbd">abs</span>, constants <span class="kbd">pi</span>, <span class="kbd">e</span>. Use <span class="kbd">^</span> for powers.</p>
+
+    <div class="grid">
+      <section class="card">
+        <div class="hd">
+          <h2>Equations</h2>
+          <div class="flex">
+            <button class="btn alt" id="btnExamples">Load examples</button>
+            <button class="btn" id="btnClear">Clear</button>
+          </div>
+        </div>
+        <div class="bd">
+          <textarea id="eqInput" placeholder="Examples:\nP = V*I\nV^2 = Vx^2 + Vy^2\n\nSystems (one per line or separated by semicolons):\na*X + b*Y = c; d*X - e*Y = f\nV = I*R\nI = (V - Vth)/R\n"></textarea>
+          <div class="sep"></div>
+          <div class="row">
+            <div class="chip"><span>Known values</span> <input id="knownInput" type="text" placeholder="e.g. V=12, I=2 or a=1,b=4,c=9,d=2,e=1,f=3"/></div>
+            <div class="chip"><span>Unknowns (optional)</span> <input id="unknownInput" type="text" placeholder="e.g. P or X,Y"/></div>
+          </div>
+          <div class="sep"></div>
+          <div class="row">
+            <button class="btn acc" id="btnSolve">Solve</button>
+            <button class="btn" id="btnCheck">Evaluate / Check</button>
+            <span class="pill">Iterations <input class="small" id="iters" type="number" min="1" max="100" value="40"> Tol <input class="small" id="tol" type="number" step="1e-9" value="1e-9"></span>
+          </div>
+          <div class="footer hint">Tip: You can omit the unknowns field — the solver automatically detects which variables are unknown based on what you provided in “Known values”.</div>
+          <div class="sep"></div>
+          <div class="bd">
+            <div id="result" class="result">Results will appear here…</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="hd">
+          <h2>Library</h2>
+          <div class="flex">
+            <button class="btn alt" id="btnSave">Save current</button>
+            <button class="btn danger" id="btnDelete">Delete selected</button>
+          </div>
+        </div>
+        <div class="bd">
+          <div class="row">
+            <input id="libName" type="text" placeholder="Name (e.g. Ohm's law, 2x2 system)"/>
+            <select id="libSelect"></select>
+            <button class="btn" id="btnLoad">Load</button>
+          </div>
+          <div class="sep"></div>
+          <div class="list" id="libList"></div>
+        </div>
+      </aside>
+    </div>
+
+    <p class="footer">Made for students. No external libraries. All computation is numeric using Newton methods; exact symbolic algebra is not used.</p>
+  </div>
+
+  <script>
+    // --- Utility: tiny parser/evaluator with Math context and ^ power ---
+    const FNAMES = new Set(['sin','cos','tan','asin','acos','atan','log','ln','exp','sqrt','abs','min','max']);
+    const CONSTS = {pi: Math.PI, e: Math.E};
+
+    function normalizeExpr(s){
+      // replace ^ with ** (but not in caret text)
+      return s.replace(/\^/g,'**');
+    }
+
+    function extractVariables(expr){
+      const names = new Set();
+      const clean = expr.replace(/\b(?:sin|cos|tan|asin|acos|atan|log|ln|exp|sqrt|abs|min|max)\b/g,'')
+                        .replace(/\b(?:pi|e)\b/g,'')
+                        .replace(/[\d\.]+/g,'');
+      const re = /\b([A-Za-z_]\w*)\b/g;
+      let m; while((m=re.exec(clean))){ names.add(m[1]); }
+      return [...names];
+    }
+
+    function toJS(expr){
+      let s = normalizeExpr(expr);
+      // ln(x) => Math.log(x), log(x) => Math.log10(x)
+      s = s.replace(/\bln\s*\(/g,'Math.log(')
+           .replace(/\blog\s*\(/g,'Math.log10(')
+           .replace(/\bexp\s*\(/g,'Math.exp(')
+           .replace(/\bsqrt\s*\(/g,'Math.sqrt(')
+           .replace(/\babs\s*\(/g,'Math.abs(')
+           .replace(/\bsin\s*\(/g,'Math.sin(')
+           .replace(/\bcos\s*\(/g,'Math.cos(')
+           .replace(/\btan\s*\(/g,'Math.tan(')
+           .replace(/\basin\s*\(/g,'Math.asin(')
+           .replace(/\bacos\s*\(/g,'Math.acos(')
+           .replace(/\batan\s*\(/g,'Math.atan(')
+           .replace(/\bpi\b/g,'(Math.PI)')
+           .replace(/\be\b/g,'(Math.E)');
+      return s;
+    }
+
+    function buildEval(expr, varNames){
+      // Add 'i' to the variable list for complex support
+      const tokens = new Set(varNames.concat(['i']));
+      let s = toJS(expr).replace(/\b([A-Za-z_]\w*)\b/g, (m, name)=>{
+        if(tokens.has(name)) return `(vars["${name}"])`;
+        return m;
+      });
+      // Use Complex.from to wrap numbers
+      return new Function('vars', `
+        const Complex = window.Complex;
+        function wrap(x){ return Complex.from(x); }
+        return wrap(${s});
+      `);
+    }
+
+    function parseEquations(raw){
+      const parts = raw.split(/\n|;/).map(s=>s.trim()).filter(Boolean);
+      const eqs = parts.map(s=>{
+        const [L,R] = s.split('=');
+        if(R===undefined) return {raw:s, left:s, right:'0'}; // treat as expression == 0
+        return {raw:s, left:L.trim(), right:R.trim()};
+      });
+      return eqs;
+    }
+
+    function parseKnowns(s){
+      const out = {};
+      s.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).forEach(pair=>{
+        const [k,v] = pair.split('=').map(x=>x.trim());
+        if(k && v){
+          if(v==='i') out[k]=new Complex(0,1);
+          else out[k]=isNaN(Number(v)) ? v : Number(v);
+        }
+      });
+      // Always provide i
+      out.i = new Complex(0,1);
+      return out;
+    }
+
+    function collectAllVars(eqs){
+      const set = new Set();
+      eqs.forEach(({left,right})=>{
+        extractVariables(left).forEach(v=>set.add(v));
+        extractVariables(right).forEach(v=>set.add(v));
+      });
+      return [...set];
+    }
+
+    // --- Numeric solvers ---
+    function solve1D(f, x0, tol=1e-9, iters=50){
+      let x = x0;
+      for(let k=0;k<iters;k++){
+        const fx = f(x);
+        const h = Math.max(1e-6, Math.abs(x)*1e-6 + 1e-8);
+        const dfx = (f(x+h) - f(x-h))/(2*h);
+        if(!isFinite(dfx) || Math.abs(dfx) < 1e-14){ // fallback: bisection-like step
+          x = x - Math.sign(fx) * Math.max(1e-3, Math.abs(x)*0.1);
+        } else {
+          const step = fx/dfx;
+          x = x - step;
+        }
+        if(Math.abs(f(x)) < tol) return {root:x, ok:true, iter:k+1};
+      }
+      return {root:x, ok:false, iter:iters};
+    }
+
+    function gaussianSolve(A,b){
+      // Simple Gaussian elimination with partial pivoting
+      const n = A.length;
+      for(let i=0;i<n;i++){
+        // pivot
+        let maxR=i; for(let r=i+1;r<n;r++){ if(Math.abs(A[r][i])>Math.abs(A[maxR][i])) maxR=r; }
+        if(Math.abs(A[maxR][i])<1e-15) throw new Error('Singular Jacobian');
+        [A[i],A[maxR]]=[A[maxR],A[i]]; [b[i],b[maxR]]=[b[maxR],b[i]];
+        const piv = A[i][i];
+        for(let j=i;j<n;j++) A[i][j]/=piv; b[i]/=piv;
+        for(let r=0;r<n;r++) if(r!==i){
+          const factor=A[r][i];
+          for(let j=i;j<n;j++) A[r][j]-=factor*A[i][j];
+          b[r]-=factor*b[i];
+        }
+      }
+      return b; // now b is the solution
+    }
+
+    function solveND(F, x0, tol=1e-9, iters=40){
+      let x = x0.slice();
+      const n = x.length;
+      for(let k=0;k<iters;k++){
+        const Fx = F(x);
+        const norm = Math.sqrt(Fx.reduce((s,v)=>s+v*v,0));
+        if(norm < tol) return {root:x, ok:true, iter:k+1};
+        // Jacobian by finite differences
+        const h = 1e-6;
+        const J = Array.from({length:n},()=>Array(n).fill(0));
+        for(let j=0;j<n;j++){
+          const xh = x.slice(); xh[j]+=h;
+          const Fxh = F(xh);
+          for(let i=0;i<n;i++) J[i][j] = (Fxh[i]-Fx[i])/h;
+        }
+        try{
+          const step = gaussianSolve(J, Fx.map(v=>-v));
+          x = x.map((xi,i)=>xi + step[i]);
+        }catch(e){
+          return {root:x, ok:false, iter:k+1, error:e.message};
+        }
+      }
+      return {root:x, ok:false, iter:iters};
+    }
+
+    // --- High level orchestrator ---
+    function solve(rawEqText, knownText, unknownText, tol=1e-9, iters=40){
+      const eqs = parseEquations(rawEqText);
+      if(eqs.length===0) throw new Error('No equations provided.');
+      const known = parseKnowns(knownText);
+      const allVars = collectAllVars(eqs);
+
+      let unknowns = [];
+      if(unknownText && unknownText.trim().length){
+        unknowns = unknownText.split(/[,\s]+/).map(s=>s.trim()).filter(Boolean);
+      } else {
+        unknowns = allVars.filter(v=>!(v in known));
+      }
+      if(unknowns.length===0) throw new Error('Nothing to solve — please specify at least one unknown or leave some variables unspecified in “Known values”.');
+
+      // Build evaluators
+      const varNames = [...new Set([...allVars])];
+      const leftFns = eqs.map(e=>buildEval(e.left, varNames));
+      const rightFns = eqs.map(e=>buildEval(e.right, varNames));
+
+      // helper to compute residuals f_i = LHS - RHS
+      function residual(vec){
+        const vars = {...known};
+        unknowns.forEach((name,i)=>vars[name]=vec[i]);
+        return eqs.map((_,i)=> leftFns[i](vars) - rightFns[i](vars) );
+      }
+
+      if(eqs.length===1 && unknowns.length===1){
+        // 1D root finding
+        const name = unknowns[0];
+        const f1 = (x)=>{ const o={...known,[name]:x}; return leftFns[0](o)-rightFns[0](o); };
+        const x0 = (name in known)? known[name] : 1;
+        const out = solve1D(f1, isFinite(x0)?x0:1, tol, iters);
+        return {unknowns, values:[out.root], ok:out.ok, iter:out.iter};
+      }
+
+      if(eqs.length !== unknowns.length){
+        throw new Error(`Underdetermined/overdetermined system: ${eqs.length} equation(s) for ${unknowns.length} unknown(s). Provide more info or specify the unknowns.`);
+      }
+
+      const x0 = unknowns.map(name => (name in known && isFinite(known[name]))? known[name] : 1);
+      const out = solveND(residual, x0, tol, iters);
+      return {unknowns, values:out.root, ok:out.ok, iter:out.iter, error:out.error};
+    }
+
+    function formatResult(sol){
+      let s = '';
+      sol.unknowns.forEach((name,i)=>{ s += `${name} = ${formatNumber(sol.values[i])}\n`; });
+      s += `\nConverged: ${sol.ok ? 'yes' : 'no'} in ${sol.iter} iterations.`;
+      if(sol.error) s += `\nNote: ${sol.error}`;
+      return s.trim();
+    }
+
+    function formatNumber(x){
+      if(x instanceof Complex) return x.toString();
+      if(!isFinite(x)) return String(x);
+      const ax=Math.abs(x);
+      if(ax===0) return '0';
+      if(ax>=1e6 || ax<1e-4) return x.toExponential(6);
+      return Number(x.toFixed(9)).toString();
+    }
+
+    // --- UI glue ---
+    const $ = sel=>document.querySelector(sel);
+    const $$ = sel=>Array.from(document.querySelectorAll(sel));
+
+    function show(msg){ $('#result').textContent = msg; }
+
+    $('#btnSolve').addEventListener('click',()=>{
+      try{
+        const tol = Number($('#tol').value)||1e-9;
+        const iters = Number($('#iters').value)||40;
+        const sol = solve($('#eqInput').value, $('#knownInput').value, $('#unknownInput').value, tol, iters);
+        show(formatResult(sol));
+      }catch(e){ show('⚠️ '+e.message); }
+    });
+
+    $('#btnCheck').addEventListener('click',()=>{
+      try{
+        const eqs = parseEquations($('#eqInput').value);
+        const known = parseKnowns($('#knownInput').value);
+        const allVars = collectAllVars(eqs);
+        const varNames = [...new Set([...allVars])];
+        const leftFns = eqs.map(e=>buildEval(e.left, varNames));
+        const rightFns = eqs.map(e=>buildEval(e.right, varNames));
+        const rows = eqs.map((e,i)=>{
+          const L = leftFns[i](known);
+          const R = rightFns[i](known);
+          return `${e.raw}  ==>  LHS=${formatNumber(L)} ; RHS=${formatNumber(R)} ; residual=${formatNumber(L-R)}`;
+        }).join('\n');
+        show(rows || 'Nothing to evaluate.');
+      }catch(e){ show('⚠️ '+e.message); }
+    });
+
+    $('#btnClear').addEventListener('click',()=>{
+      $('#eqInput').value=''; $('#knownInput').value=''; $('#unknownInput').value=''; show('Cleared.');
+    });
+
+    $('#btnExamples').addEventListener('click',()=>{
+      const examples = [
+        {
+          name:"Ohm's Law",
+          eqs:"P = V*I\nV = I*R",
+          known:"V=12, R=6",
+          unknown:"I,P"
+        },
+        {
+          name:"2x2 Linear System",
+          eqs:"a*X + b*Y = c; d*X - e*Y = f",
+          known:"a=1,b=2,c=9,d=3,e=1,f=3",
+          unknown:"X,Y"
+        },
+        {
+          name:"Projectile (speed components)",
+          eqs:"V^2 = Vx^2 + Vy^2",
+          known:"V=10, Vx=6",
+          unknown:"Vy"
+        },
+        {
+          name:"Nonlinear pair",
+          eqs:"sin(x) + y = 1; x^2 + y^2 = 1",
+          known:"",
+          unknown:"x,y"
+        }
+      ];
+      const pick = examples[Math.floor(Math.random()*examples.length)];
+      $('#eqInput').value = pick.eqs; $('#knownInput').value=pick.known; $('#unknownInput').value=pick.unknown; show(`Loaded example: ${pick.name}\nClick Solve.`);
+    });
+
+    // --- Library (localStorage) ---
+    const KEY = 'smartcalc_library_v1';
+    const lib = {
+      load(){ return JSON.parse(localStorage.getItem(KEY)||'[]'); },
+      save(all){ localStorage.setItem(KEY, JSON.stringify(all)); },
+      add(item){ const all=this.load(); const i=all.findIndex(x=>x.name===item.name); if(i>=0) all[i]=item; else all.unshift(item); this.save(all); refreshLib(); },
+      remove(name){ const all=this.load().filter(x=>x.name!==name); this.save(all); refreshLib(); }
+    };
+
+    function refreshLib(){
+      const all = lib.load();
+      const sel = $('#libSelect'); sel.innerHTML = all.map(x=>`<option>${x.name}</option>`).join('');
+      const list = $('#libList');
+      list.innerHTML = all.map(x=>`<div class="item"><div><b>${x.name}</b><div class="tag mono">${x.eqs.split(/\n|;/).filter(Boolean).slice(0,2).join(' ; ')}${x.eqs.split(/\n|;/).filter(Boolean).length>2?' …':''}</div></div><div class="flex"><span class="pill">${new Date(x.ts).toLocaleString()}</span></div></div>`).join('');
+    }
+
+    $('#btnSave').addEventListener('click',()=>{
+      const name = ($('#libName').value||'Untitled').trim();
+      const item = { name, eqs: $('#eqInput').value, known: $('#knownInput').value, unknown: $('#unknownInput').value, ts: Date.now() };
+      lib.add(item); show(`Saved to library: ${name}`);
+    });
+
+    $('#btnLoad').addEventListener('click',()=>{
+      const name = $('#libSelect').value; if(!name) return;
+      const item = lib.load().find(x=>x.name===name); if(!item) return;
+      $('#libName').value = item.name; $('#eqInput').value=item.eqs; $('#knownInput').value=item.known; $('#unknownInput').value=item.unknown; show(`Loaded: ${item.name}`);
+    });
+
+    $('#btnDelete').addEventListener('click',()=>{
+      const name = $('#libSelect').value; if(!name) return;
+      if(confirm(`Delete "${name}" from library?`)) { lib.remove(name); show(`Deleted: ${name}`); }
+    });
+
+    // boot
+    refreshLib();
+    // preload a handy example
+    $('#eqInput').value = 'P = V*I\nV = I*R';
+    $('#knownInput').value = 'V=12, R=6';
+    $('#unknownInput').value = 'I,P';
+    show('Ready. Example preloaded: Ohm\'s Law. Click Solve.');
+class Complex {
+  constructor(re=0, im=0){ this.re=re; this.im=im; }
+  toString(){
+    if(this.im===0) return formatNumber(this.re);
+    if(this.re===0) return `${formatNumber(this.im)}i`;
+    const sign = this.im>=0?'+':'-';
+    return `${formatNumber(this.re)} ${sign} ${formatNumber(Math.abs(this.im))}i`;
+  }
+  static from(x){
+    if(x instanceof Complex) return x;
+    if(typeof x==="number") return new Complex(x,0);
+    return x;
+  }
+  add(b){ b=Complex.from(b); return new Complex(this.re+b.re,this.im+b.im); }
+  sub(b){ b=Complex.from(b); return new Complex(this.re-b.re,this.im-b.im); }
+  mul(b){ b=Complex.from(b); return new Complex(this.re*b.re-this.im*b.im,this.re*b.im+this.im*b.re); }
+  div(b){ b=Complex.from(b); const d=b.re*b.re+b.im*b.im; return new Complex((this.re*b.re+this.im*b.im)/d,(this.im*b.re-this.re*b.im)/d); }
+}
+
+// Patch evaluator: treat "i" as imaginary unit
+const CONSTS_EXT = {...CONSTS, i: new Complex(0,1)};
+function buildEvalComplex(expr, varNames){
+  const tokens = new Set(varNames.concat(Object.keys(CONSTS_EXT)));
+  let s = toJS(expr).replace(/\b([A-Za-z_]\w*)\b/g,(m,name)=>{
+    if(tokens.has(name)) return `(vars["${name}"])`;
+    return m;
+  });
+  return new Function('vars', `
+    with(vars){
+      return (${s});
+    }
+  `);
+}
+
+/* --- NEW FEATURE: Partial Solve --- */
+function partialSolve(rawEqText, knownText){
+  const eqs = parseEquations(rawEqText);
+  const known = parseKnowns(knownText);
+  const allVars = collectAllVars(eqs);
+
+  const results = {...known};
+  const unknowns = allVars.filter(v=>!(v in known));
+
+  let progress = true;
+  const pending = new Set(unknowns);
+
+  while(progress){
+    progress = false;
+    for(const eq of eqs){
+      const [lhs,rhs] = [eq.left, eq.right];
+      const vars = {...results, ...CONSTS_EXT};
+      try{
+        const leftFn = buildEvalComplex(lhs, allVars);
+        const rightFn = buildEvalComplex(rhs, allVars);
+        const L = leftFn(vars);
+        const R = rightFn(vars);
+
+        // If only one side has unknowns and the other side computable
+        const leftVars = extractVariables(lhs).filter(v=>!(v in results));
+        const rightVars = extractVariables(rhs).filter(v=>!(v in results));
+
+        if(leftVars.length===1 && rightVars.length===0){
+          results[leftVars[0]] = R;
+          pending.delete(leftVars[0]);
+          progress=true;
+        }else if(rightVars.length===1 && leftVars.length===0){
+          results[rightVars[0]] = L;
+          pending.delete(rightVars[0]);
+          progress=true;
+        }
+      }catch(e){}
+    }
+  }
+
+  // Build output
+  let msg="";
+  for(const v of allVars){
+    if(results[v]!==undefined) msg+=`${v} = ${results[v].toString?results[v].toString():formatNumber(results[v])}\n`;
+    else msg+=`${v} = Require more parameters\n`;
+  }
+  return msg.trim();
+}
+
+/* --- NEW BUTTON for Partial Solve --- */
+const btnPartial=document.createElement("button");
+btnPartial.textContent="Partial Solve";
+btnPartial.className="btn alt";
+btnPartial.addEventListener("click",()=>{
+  try{
+    const msg = partialSolve($('#eqInput').value,$('#knownInput').value);
+    show(msg);
+  }catch(e){ show("⚠️ "+e.message); }
+});
+$('#btnSolve').parentElement.appendChild(btnPartial);
+  </script>
+</body>
+</html>
